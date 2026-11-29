@@ -1,46 +1,26 @@
 [build]
-  command = "pip install -r requirements.txt"
+  command = "npm install"
   functions = "netlify/functions"
-  publish = "app/static"
-
-[build.environment]
-  PYTHON_VERSION = "3.11"
-  NETLIFY = "true"
+  publish = "public"
 
 [functions]
-  included_files = [
-    "app/**",
-    "database/**",
-    "schedulesync.db"
-  ]
+  node_bundler = "esbuild"
 
-# Netlify redirects for FastAPI backend
+# Route all API requests to the Node.js serverless function
 [[redirects]]
   from = "/api/*"
-  to = "/.netlify/functions/api/api/:splat"
+  to = "/.netlify/functions/api/:splat"
   status = 200
+  force = true
 
+# Rewrite /share/<token> to share.html while keeping the token in the URL
 [[redirects]]
   from = "/share/*"
-  to = "/.netlify/functions/api/share/:splat"
+  to = "/share.html"
   status = 200
 
-[[redirects]]
-  from = "/docs"
-  to = "/.netlify/functions/api/docs"
-  status = 200
-
-[[redirects]]
-  from = "/redoc"
-  to = "/.netlify/functions/api/redoc"
-  status = 200
-
-[[redirects]]
-  from = "/openapi.json"
-  to = "/.netlify/functions/api/openapi.json"
-  status = 200
-
+# SPA fallback
 [[redirects]]
   from = "/*"
-  to = "/.netlify/functions/api/:splat"
+  to = "/index.html"
   status = 200

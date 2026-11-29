@@ -12,8 +12,9 @@ __pycache__/
 dist/
 build/
 
-# Netlify Build Artifacts
+# Netlify Build Artifacts & Node Dependencies
 .netlify/
+node_modules/
 
 # Local database journals & cache (preserve pre-seeded schedulesync.db if needed)
 *.db-journal
