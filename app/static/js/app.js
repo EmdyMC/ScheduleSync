@@ -36,9 +36,15 @@ async function apiRequest(endpoint, options = {}) {
             throw new Error("Session expired. Please log in again.");
         }
 
-        const data = await response.json();
+        const rawText = await response.text();
+        let data = {};
+        try {
+            data = rawText ? JSON.parse(rawText) : {};
+        } catch (_) {
+            data = { detail: rawText || `HTTP ${response.status} ${response.statusText}` };
+        }
         if (!response.ok) {
-            throw new Error(data.detail || data.message || "An unexpected error occurred.");
+            throw new Error(data.detail || data.message || `Request failed (${response.status}).`);
         }
         return data;
     } catch (err) {

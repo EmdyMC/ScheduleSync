@@ -136,7 +136,10 @@ def get_connection():
             raise RuntimeError(
                 "psycopg2 is required for Supabase / PostgreSQL. Run: pip install psycopg2-binary"
             )
-        real_conn = psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+        conn_kwargs = {"cursor_factory": RealDictCursor, "connect_timeout": 10}
+        if "sslmode=" not in DATABASE_URL:
+            conn_kwargs["sslmode"] = "require"
+        real_conn = psycopg2.connect(DATABASE_URL, **conn_kwargs)
         real_conn.autocommit = False
         return ConnectionProxy(real_conn, is_postgres=True)
     else:

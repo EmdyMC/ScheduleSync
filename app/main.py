@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.config import (
     BASE_DIR,
@@ -82,6 +82,37 @@ def startup_event():
             if not db_path.exists():
                 print(f"Initializing database at {db_path}...")
                 init_db()
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Ensure unhandled server errors return JSON rather than plain text."""
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Server error: {type(exc).__name__}: {str(exc)}"},
+    )
+
+
+@app.get("/api/health")
+def health_check():
+    """Verify server and database connectivity."""
+    from app.database import fetch_one
+    try:
+        row = fetch_one("SELECT COUNT(*) AS user_count FROM users")
+        return {
+            "status": "ok",
+            "database": "postgresql" if IS_POSTGRES else "sqlite",
+            "users": row.get("user_count", 0) if row else 0,
+        }
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "database": "postgresql" if IS_POSTGRES else "sqlite",
+                "detail": f"{type(e).__name__}: {str(e)}",
+            },
+        )
 
 
 @app.get("/", response_class=HTMLResponse)
