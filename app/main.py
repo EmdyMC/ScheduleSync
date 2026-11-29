@@ -9,7 +9,6 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.config import (
     BASE_DIR,
-    UPLOAD_DIR,
     DATABASE_PATH,
     IS_POSTGRES,
 )
@@ -41,12 +40,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount Static and Upload directories
+# Mount Static directory
 static_dir = BASE_DIR / "app" / "static"
 templates_dir = BASE_DIR / "app" / "templates"
 
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 templates = Jinja2Templates(directory=str(templates_dir))
 

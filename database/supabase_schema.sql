@@ -29,17 +29,21 @@ CREATE TABLE IF NOT EXISTS timetables (
 );
 
 -- 3. TIMETABLE_SLOTS TABLE (Normalized Matrix Cells)
--- 5 days (0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri) x 11 time slots (0..10)
+-- 5 days (0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri) x 13 time slots (0..12, 8:00 AM - 7:25 PM)
 CREATE TABLE IF NOT EXISTS timetable_slots (
     id SERIAL PRIMARY KEY,
     timetable_id INTEGER NOT NULL REFERENCES timetables(id) ON DELETE CASCADE,
     day_of_week SMALLINT NOT NULL CHECK (day_of_week BETWEEN 0 AND 4),
-    time_index SMALLINT NOT NULL CHECK (time_index BETWEEN 0 AND 10),
+    time_index SMALLINT NOT NULL CHECK (time_index BETWEEN 0 AND 12),
     is_busy SMALLINT NOT NULL DEFAULT 0 CHECK (is_busy IN (0, 1)),
     slot_code VARCHAR(20),
     course_name VARCHAR(100),
     UNIQUE (timetable_id, day_of_week, time_index)
 );
+
+-- Ensure existing Supabase deployments allow extended evening slots (0..12)
+ALTER TABLE timetable_slots DROP CONSTRAINT IF EXISTS timetable_slots_time_index_check;
+ALTER TABLE timetable_slots ADD CONSTRAINT timetable_slots_time_index_check CHECK (time_index BETWEEN 0 AND 12);
 
 -- 4. FRIENDSHIPS TABLE
 CREATE TABLE IF NOT EXISTS friendships (

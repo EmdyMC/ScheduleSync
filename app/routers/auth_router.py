@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, status, Depends, Response
 from app.schemas import UserRegister, UserLogin, UserProfileUpdate
 from app.database import fetch_one, execute_insert, execute_modify, get_db_context
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
+from app.config import SLOTS_PER_DAY, SLOT_CODES
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -49,11 +50,11 @@ def register(payload: UserRegister, response: Response):
         )
         timetable_id = cursor.lastrowid
 
-        # Initialize all 55 slots (5 days x 11 slots) as 0 (Free)
+        # Initialize all 65 slots (5 days x 13 slots, 8:00 AM - 7:25 PM) as 0 (Free)
         slots_data = [
-            (timetable_id, day, time_idx, 0, None, None)
+            (timetable_id, day, time_idx, 0, SLOT_CODES[day][time_idx], None)
             for day in range(5)
-            for time_idx in range(11)
+            for time_idx in range(SLOTS_PER_DAY)
         ]
         cursor.executemany(
             """

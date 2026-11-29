@@ -1,5 +1,5 @@
 from typing import List, Dict, Any, Optional
-from app.config import DAYS, TIME_SLOTS, TIME_RANGES, LUNCH_INDEX
+from app.config import DAYS, TIME_SLOTS, TIME_RANGES, LUNCH_INDEX, SLOTS_PER_DAY
 from app.database import fetch_all, fetch_one
 
 def calculate_heatmap_for_users(user_ids: List[int], group_id: Optional[int] = None) -> Dict[str, Any]:
@@ -51,20 +51,20 @@ def calculate_heatmap_for_users(user_ids: List[int], group_id: Optional[int] = N
     busy_records = fetch_all(slots_sql, tuple(unique_ids))
 
     # Map busy slots: (day, time) -> set of busy user_ids
-    busy_map: Dict[tuple, set] = {(d, t): set() for d in range(5) for t in range(11)}
+    busy_map: Dict[tuple, set] = {(d, t): set() for d in range(5) for t in range(SLOTS_PER_DAY)}
     for r in busy_records:
         d = r["day_of_week"]
         t = r["time_index"]
         if (d, t) in busy_map:
             busy_map[(d, t)].add(r["user_id"])
 
-    # 3. Construct the comprehensive 5x11 result matrix
+    # 3. Construct the 5x13 availability matrix
     grid = []
     best_slots = []
 
     for d in range(5):
         day_row = []
-        for t in range(11):
+        for t in range(SLOTS_PER_DAY):
             is_lunch = (t == LUNCH_INDEX)
             busy_set = busy_map.get((d, t), set())
             

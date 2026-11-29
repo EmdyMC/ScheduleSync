@@ -22,7 +22,7 @@ class UserProfileUpdate(BaseModel):
 
 class SlotItem(BaseModel):
     day_of_week: int = Field(..., ge=0, le=4)
-    time_index: int = Field(..., ge=0, le=10)
+    time_index: int = Field(..., ge=0, le=12)
     is_busy: int = Field(..., ge=0, le=1)
     slot_code: Optional[str] = None
     course_name: Optional[str] = None

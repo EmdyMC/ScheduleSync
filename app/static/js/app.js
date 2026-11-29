@@ -170,9 +170,9 @@ function switchTab(tabId) {
         }
         if (navBtn) {
             if (t === tabId) {
-                navBtn.className = "flex items-center space-x-2 px-3.5 py-2 rounded-lg font-bold bg-blue-600 text-white shadow transition-all text-xs";
+                navBtn.className = "px-4 py-1.5 rounded-lg font-semibold bg-blue-600 text-white shadow transition-all";
             } else {
-                navBtn.className = "flex items-center space-x-2 px-3.5 py-2 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-all text-xs";
+                navBtn.className = "px-4 py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition-all";
             }
         }
     });
@@ -529,20 +529,28 @@ async function loadMyTimetable() {
     }
 }
 
+let isPaintingSlots = false;
+let paintTargetBusy = 1;
+
+window.addEventListener("mouseup", () => {
+    isPaintingSlots = false;
+});
+
 function renderTimetableEditor(data) {
     const container = document.getElementById("timetable-editor-grid");
     container.innerHTML = "";
 
     const table = document.createElement("table");
-    table.className = "w-full border-collapse text-center table-fixed text-xs";
+    table.className = "w-full border-collapse text-center table-fixed text-xs select-none";
 
     const thead = document.createElement("thead");
-    let headerHtml = `<tr class="bg-slate-900 text-slate-300 font-bold border-b border-slate-800">
-        <th class="py-2.5 px-2 w-20 text-left uppercase text-slate-400">Day</th>`;
+    let headerHtml = `<tr class="bg-slate-950/60 text-slate-300 font-bold border-b border-slate-800">
+        <th class="py-2.5 px-2 w-16 text-left uppercase text-slate-400">Day</th>`;
     data.time_slots.forEach((tLabel, tIdx) => {
-        headerHtml += `<th class="py-2.5 px-1 font-bold text-slate-300 border-l border-slate-800">
+        const endTime = data.time_ranges[tIdx] ? data.time_ranges[tIdx].split(' - ')[1] : '';
+        headerHtml += `<th class="py-2 px-1 font-semibold text-slate-300 border-l border-slate-800/70">
             <div>${tLabel}</div>
-            <div class="text-[10px] font-normal text-slate-500">${data.time_ranges[tIdx].split(' - ')[0]}</div>
+            <div class="text-[9px] font-normal text-slate-500">${endTime ? 'to ' + endTime : ''}</div>
         </th>`;
     });
     headerHtml += `</tr>`;
@@ -552,25 +560,26 @@ function renderTimetableEditor(data) {
     const tbody = document.createElement("tbody");
     data.slot_details.forEach((dayRow, dayIdx) => {
         const tr = document.createElement("tr");
-        tr.className = "border-b border-slate-800/80";
+        tr.className = "border-b border-slate-800/70";
 
-        let rowHtml = `<td class="py-2.5 px-2 font-bold text-slate-300 bg-slate-900/90 text-left border-r border-slate-800 uppercase">
+        let rowHtml = `<td class="py-2.5 px-2 font-bold text-slate-300 bg-slate-950/50 text-left border-r border-slate-800 uppercase">
             ${data.days[dayIdx]}
         </td>`;
 
         dayRow.forEach((slot, timeIdx) => {
-            if (timeIdx === 6) {
-                rowHtml += `<td class="py-2.5 px-1 bg-slate-900 border-r border-slate-800 text-slate-600 font-medium">Lunch</td>`;
+            if (timeIdx === data.lunch_index) {
+                rowHtml += `<td class="py-2 px-1 bg-slate-900/50 border-r border-slate-800 text-slate-600 font-medium text-[11px]">Lunch</td>`;
             } else {
                 const isBusy = slot.is_busy === 1;
                 const slotClass = isBusy ? "is-busy" : "is-free";
                 const slotText = isBusy ? "BUSY" : "FREE";
-                const codeBadge = slot.slot_code ? `<div class="text-[10px] font-mono text-slate-400 mt-0.5">${slot.slot_code}</div>` : "";
+                const codeBadge = slot.slot_code ? `<div class="text-[9px] font-mono text-slate-400 mt-0.5 truncate">${slot.slot_code}</div>` : "";
 
                 rowHtml += `<td id="slot-cell-${dayIdx}-${timeIdx}" 
-                    class="py-2 px-1 slot-editable ${slotClass} border-r border-slate-800 cursor-pointer"
-                    onclick="toggleSlotState(${dayIdx}, ${timeIdx})">
-                    <div class="font-extrabold text-xs">${slotText}</div>
+                    class="py-2 px-1 slot-editable ${slotClass} border-r border-slate-800/70 cursor-pointer"
+                    onmousedown="startSlotPaint(${dayIdx}, ${timeIdx})"
+                    onmouseenter="continueSlotPaint(${dayIdx}, ${timeIdx})">
+                    <div class="font-bold text-[11px]">${slotText}</div>
                     ${codeBadge}
                 </td>`;
             }
@@ -584,29 +593,43 @@ function renderTimetableEditor(data) {
     container.appendChild(table);
 }
 
-function toggleSlotState(dayIdx, timeIdx) {
+function applySlotVisual(dayIdx, timeIdx, isBusyVal) {
     if (!currentTimetableData) return;
     const slot = currentTimetableData.slot_details[dayIdx][timeIdx];
-    slot.is_busy = (slot.is_busy === 1) ? 0 : 1;
-    currentTimetableData.matrix[dayIdx][timeIdx] = slot.is_busy;
+    slot.is_busy = isBusyVal;
+    currentTimetableData.matrix[dayIdx][timeIdx] = isBusyVal;
 
     const cellEl = document.getElementById(`slot-cell-${dayIdx}-${timeIdx}`);
     if (cellEl) {
-        if (slot.is_busy === 1) {
-            cellEl.className = "py-2 px-1 slot-editable is-busy border-r border-slate-800 cursor-pointer";
+        if (isBusyVal === 1) {
+            cellEl.className = "py-2 px-1 slot-editable is-busy border-r border-slate-800/70 cursor-pointer";
             cellEl.querySelector("div").textContent = "BUSY";
         } else {
-            cellEl.className = "py-2 px-1 slot-editable is-free border-r border-slate-800 cursor-pointer";
+            cellEl.className = "py-2 px-1 slot-editable is-free border-r border-slate-800/70 cursor-pointer";
             cellEl.querySelector("div").textContent = "FREE";
         }
     }
 }
 
+function startSlotPaint(dayIdx, timeIdx) {
+    if (!currentTimetableData || timeIdx === currentTimetableData.lunch_index) return;
+    isPaintingSlots = true;
+    const currentVal = currentTimetableData.slot_details[dayIdx][timeIdx].is_busy;
+    paintTargetBusy = currentVal === 1 ? 0 : 1;
+    applySlotVisual(dayIdx, timeIdx, paintTargetBusy);
+}
+
+function continueSlotPaint(dayIdx, timeIdx) {
+    if (!isPaintingSlots || !currentTimetableData || timeIdx === currentTimetableData.lunch_index) return;
+    applySlotVisual(dayIdx, timeIdx, paintTargetBusy);
+}
+
 function setAllTimetableSlots(busyState) {
     if (!currentTimetableData) return;
+    const slotCount = currentTimetableData.time_slots.length;
     for (let d = 0; d < 5; d++) {
-        for (let t = 0; t < 11; t++) {
-            if (t !== 6) { // Skip lunch break
+        for (let t = 0; t < slotCount; t++) {
+            if (t !== currentTimetableData.lunch_index) {
                 const isBusyVal = busyState ? 1 : 0;
                 currentTimetableData.slot_details[d][t].is_busy = isBusyVal;
                 currentTimetableData.matrix[d][t] = isBusyVal;
@@ -620,9 +643,10 @@ function setAllTimetableSlots(busyState) {
 async function saveTimetableSlots() {
     if (!currentTimetableData) return;
     try {
+        const slotCount = currentTimetableData.time_slots.length;
         const slotsPayload = [];
         for (let d = 0; d < 5; d++) {
-            for (let t = 0; t < 11; t++) {
+            for (let t = 0; t < slotCount; t++) {
                 const s = currentTimetableData.slot_details[d][t];
                 slotsPayload.push({
                     day_of_week: d,
@@ -651,43 +675,6 @@ async function clearAllTimetableSlots() {
         loadMyTimetable();
     } catch (err) {
         showToast(err.message, "error");
-    }
-}
-
-async function handleOcrUpload(fileInput) {
-    if (!fileInput.files || fileInput.files.length === 0) return;
-    const file = fileInput.files[0];
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const statusBanner = document.getElementById("ocr-status-indicator");
-    statusBanner.classList.remove("hidden");
-    statusBanner.innerHTML = `
-        <div class="flex items-center space-x-2 text-blue-400 text-xs font-medium">
-            <span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-blue-400 border-t-transparent rounded-full"></span>
-            <span>Scanning timetable with cell-by-cell OCR...</span>
-        </div>
-    `;
-
-    try {
-        const res = await apiRequest("/timetable/upload-ocr", {
-            method: "POST",
-            body: formData
-        });
-
-        if (res.ocr_result && res.ocr_result.success) {
-            showToast(`OCR completed: Detected ${res.ocr_result.busy_count} busy slot(s).`);
-            loadMyTimetable();
-        } else {
-            showToast(res.ocr_result?.error || "OCR completed. Please review.", "warning");
-            loadMyTimetable();
-        }
-    } catch (err) {
-        showToast("OCR processing error: " + err.message, "error");
-    } finally {
-        statusBanner.classList.add("hidden");
-        fileInput.value = "";
     }
 }
 

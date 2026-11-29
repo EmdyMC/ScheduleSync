@@ -7,40 +7,40 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
-<body class="bg-[#090d16] text-slate-100 antialiased min-h-screen flex flex-col p-4 sm:p-6">
+<body class="text-slate-100 antialiased min-h-screen flex flex-col p-4 sm:p-6">
 
-    <div class="max-w-6xl w-full mx-auto space-y-4">
+    <div class="max-w-7xl w-full mx-auto space-y-4">
         
         <!-- Header -->
-        <div class="flex items-center justify-between bg-slate-900 p-4 rounded-xl border border-slate-800">
-            <div class="flex items-center space-x-2.5">
-                <div class="w-8 h-8 bg-blue-600 text-white rounded-lg flex items-center justify-center font-black text-sm">
+        <div class="flex items-center justify-between aurora-card p-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 brand-gradient text-white rounded-xl flex items-center justify-center font-bold font-display text-sm shadow">
                     SS
                 </div>
                 <div>
                     <h1 id="share-title" class="text-sm font-bold text-white leading-tight">Shared Availability Heatmap</h1>
-                    <p class="text-[10px] text-slate-400">ScheduleSync Read-Only View</p>
+                    <p class="text-[10px] text-cyan-400 uppercase tracking-wider mt-0.5">ScheduleSync Read-Only View</p>
                 </div>
             </div>
-            <a href="/" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-all">
+            <a href="/" class="px-3.5 py-2 brand-gradient text-white rounded-xl text-xs font-semibold hover:opacity-95 transition-all">
                 Open Dashboard &rarr;
             </a>
         </div>
 
         <!-- Participants Card -->
-        <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="aurora-card p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Participants:</span>
-                <div id="share-participants-list" class="flex flex-wrap gap-1 items-center"></div>
+                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">Participants:</span>
+                <div id="share-participants-list" class="flex flex-wrap gap-1.5 items-center"></div>
             </div>
             <div class="text-xs text-slate-400">
-                100% Free Slots: <strong id="share-free-count" class="text-emerald-400 font-extrabold text-sm">0</strong>
+                100% Free Slots: <strong id="share-free-count" class="text-emerald-400 font-bold text-sm">0</strong>
             </div>
         </div>
 
         <!-- Heatmap Grid -->
-        <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 overflow-x-auto">
-            <div id="share-grid-container" class="min-w-[700px]"></div>
+        <div class="aurora-card p-4 overflow-x-auto">
+            <div id="share-grid-container" class="min-w-[860px]"></div>
         </div>
 
     </div>

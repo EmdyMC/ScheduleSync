@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.database import init_db, get_db_context, fetch_one
 from app.auth import hash_password
-from app.config import SLOT_TEMPLATE, LUNCH_INDEX, DATABASE_PATH
+from app.config import SLOT_CODES, SLOTS_PER_DAY, LUNCH_INDEX, DATABASE_PATH
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TIMETABLES_JSON = BASE_DIR / "database" / "precomputed_timetables.json"
@@ -106,20 +106,12 @@ DEMO_USERS = [
     }
 ]
 
-def load_ocr_matrices():
-    """Load the pre-computed OCR matrices from JSON, or fallback to real-time OCR."""
+def load_matrices():
+    """Load pre-computed timetable matrices from JSON if present."""
     if os.path.exists(TIMETABLES_JSON):
         with open(TIMETABLES_JSON, "r") as f:
             return json.load(f)
-    
-    print("Precomputed timetable JSON not found. Running OCR on timetables/ folder...")
-    import main
-    raw_results = main.process_timetables(str(BASE_DIR / "timetables"))
-    matrices = {}
-    for name, mat in raw_results.items():
-        # In main.py: 1 = Free, 0 = Busy. Convert to 1 = Busy, 0 = Free
-        matrices[name] = (1 - mat).astype(int).tolist()
-    return matrices
+    return {}
 
 def seed_database(reset: bool = True):
     db_file = Path(DATABASE_PATH)
@@ -129,23 +121,20 @@ def seed_database(reset: bool = True):
         except Exception:
             pass
 
-    # Ensure schema exists
     init_db()
 
-    # If reset is False, check if data already exists
     if not reset:
         existing_user = fetch_one("SELECT id FROM users LIMIT 1;")
         if existing_user:
             return
 
-    print("Seeding database with demo students and real OCR timetables...")
-    ocr_matrices = load_ocr_matrices()
+    print("Seeding database with students and 5x13 timetables (8:00 AM - 7:25 PM)...")
+    saved_matrices = load_matrices()
     user_id_map = {}
 
     with get_db_context() as conn:
         cursor = conn.cursor()
 
-        # 1. Seed Users and Timetables with REAL OCR Data
         for u in DEMO_USERS:
             pw_hash = hash_password(u["password"])
             cursor.execute(
@@ -158,31 +147,20 @@ def seed_database(reset: bool = True):
             uid = cursor.lastrowid
             user_id_map[u["username"]] = uid
 
-            # Associate original image path if it exists
-            img_filename = f"{u['full_name']}.jpeg"
-            img_path = f"timetables/{img_filename}" if (BASE_DIR / "timetables" / img_filename).exists() else None
-
-            # Create active timetable
             cursor.execute(
                 """
-                INSERT INTO timetables (user_id, semester, title, is_active, original_image_path)
-                VALUES (?, 'Winter Semester 2026', 'My Academic Schedule', 1, ?)
+                INSERT INTO timetables (user_id, semester, title, is_active)
+                VALUES (?, 'Winter Semester 2026', 'My Academic Schedule', 1)
                 """,
-                (uid, img_path)
+                (uid,)
             )
             tt_id = cursor.lastrowid
 
-            # Look up real OCR matrix
-            # Matrix: 5 days x 11 slots (1 = Busy, 0 = Free)
-            person_matrix = ocr_matrices.get(u["full_name"])
-            if person_matrix is None:
-                # Fallback to empty grid
-                person_matrix = [[0 for _ in range(11)] for _ in range(5)]
-
+            person_matrix = saved_matrices.get(u["full_name"])
             for d in range(5):
-                for t in range(11):
-                    is_busy = person_matrix[d][t]
-                    code = "LUNCH" if t == LUNCH_INDEX else SLOT_TEMPLATE[d][t][0]
+                for t in range(SLOTS_PER_DAY):
+                    is_busy = person_matrix[d][t] if (person_matrix and d < len(person_matrix) and t < len(person_matrix[d])) else 0
+                    code = SLOT_CODES[d][t]
                     cursor.execute(
                         """
                         INSERT INTO timetable_slots (timetable_id, day_of_week, time_index, is_busy, slot_code)
@@ -191,7 +169,7 @@ def seed_database(reset: bool = True):
                         (tt_id, d, t, is_busy, code)
                     )
 
-        print(f"✅ Seeded {len(DEMO_USERS)} demo students with their ACTUAL OCR timetable matrices.")
+        print(f"Seeded {len(DEMO_USERS)} users with 5x{SLOTS_PER_DAY} timetable matrices.")
 
         # 2. Seed Friendships
         m_id = user_id_map["michael"]
