@@ -641,7 +641,7 @@ router.delete("/friends/:friendId", requireAuth, async (req, res, next) => {
 router.get("/groups", requireAuth, async (req, res, next) => {
   try {
     const groups = await queryAll(
-      `SELECT g.id, g.name, g.description, g.invite_code, g.created_by, g.created_at, gm.role,
+      `SELECT g.id, g.name, g.description, g.invite_code, g.created_by, g.created_at, gm.role AS my_role,
               (SELECT COUNT(*)::int FROM group_members gm2 WHERE gm2.group_id = g.id) AS member_count
        FROM groups g JOIN group_members gm ON g.id = gm.group_id
        WHERE gm.user_id = $1 ORDER BY g.created_at DESC`,
@@ -653,7 +653,7 @@ router.get("/groups", requireAuth, async (req, res, next) => {
   }
 });
 
-router.post("/groups", requireAuth, async (req, res, next) => {
+async function handleCreateGroupRoute(req, res, next) {
   const client = await getPool().connect();
   try {
     const { name, description } = req.body || {};
@@ -681,7 +681,10 @@ router.post("/groups", requireAuth, async (req, res, next) => {
   } finally {
     client.release();
   }
-});
+}
+
+router.post("/groups", requireAuth, handleCreateGroupRoute);
+router.post("/groups/create", requireAuth, handleCreateGroupRoute);
 
 router.post("/groups/join", requireAuth, async (req, res, next) => {
   try {

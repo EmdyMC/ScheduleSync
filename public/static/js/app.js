@@ -10,15 +10,30 @@ let currentTimetableData = null;
 let myFriendsList = [];
 let myGroupsList = [];
 
+// Helper: Button Loading State with Inline Spinner
+async function withButtonLoading(btn, loadingText, asyncFn) {
+    if (!btn) return await asyncFn();
+    const originalHtml = btn.innerHTML;
+    const originalDisabled = btn.disabled;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="inline-flex items-center justify-center space-x-2"><span class="btn-spinner"></span><span>${loadingText}</span></span>`;
+    try {
+        return await asyncFn();
+    } finally {
+        btn.innerHTML = originalHtml;
+        btn.disabled = originalDisabled;
+    }
+}
+
 // Helper: HTTP Request with JWT Authorization
 async function apiRequest(endpoint, options = {}) {
     const token = localStorage.getItem("schedulesync_token");
     const headers = options.headers || {};
-    
-    if (token) {
+
+    if (token && token !== "undefined" && token !== "null") {
         headers["Authorization"] = `Bearer ${token}`;
     }
-    
+
     if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
         headers["Content-Type"] = "application/json";
     }
@@ -29,13 +44,6 @@ async function apiRequest(endpoint, options = {}) {
             headers
         });
 
-        if (response.status === 401) {
-            localStorage.removeItem("schedulesync_token");
-            currentUser = null;
-            renderAuthUI();
-            throw new Error("Session expired. Please log in again.");
-        }
-
         const rawText = await response.text();
         let data = {};
         try {
@@ -43,12 +51,28 @@ async function apiRequest(endpoint, options = {}) {
         } catch (_) {
             data = { detail: rawText || `HTTP ${response.status} ${response.statusText}` };
         }
+
+        if (response.status === 401) {
+            if (endpoint.startsWith("/auth/login") || endpoint.startsWith("/auth/register")) {
+                throw new Error(data.detail || "Invalid username/email or password.");
+            }
+            localStorage.removeItem("schedulesync_token");
+            currentUser = null;
+            renderAuthUI();
+            if (endpoint === "/auth/me") {
+                throw new Error("UNAUTHENTICATED_INIT");
+            }
+            throw new Error("Session expired. Please log in again.");
+        }
+
         if (!response.ok) {
             throw new Error(data.detail || data.message || `Request failed (${response.status}).`);
         }
         return data;
     } catch (err) {
-        console.error(`API Error [${endpoint}]:`, err);
+        if (err.message !== "UNAUTHENTICATED_INIT") {
+            console.error(`API Error [${endpoint}]:`, err);
+        }
         throw err;
     }
 }
@@ -118,36 +142,40 @@ function renderAppUI() {
     }
 }
 
-async function handleLogin(identifier, password) {
-    try {
-        const data = await apiRequest("/auth/login", {
-            method: "POST",
-            body: JSON.stringify({ username_or_email: identifier, password: password })
-        });
-        localStorage.setItem("schedulesync_token", data.access_token);
-        currentUser = data.user;
-        showToast(`Logged in as ${currentUser.full_name}.`);
-        renderAppUI();
-        loadInitialData();
-    } catch (err) {
-        showToast(err.message, "error");
-    }
+async function handleLogin(identifier, password, btn = null) {
+    await withButtonLoading(btn, "Logging in...", async () => {
+        try {
+            const data = await apiRequest("/auth/login", {
+                method: "POST",
+                body: JSON.stringify({ username_or_email: identifier, password: password })
+            });
+            localStorage.setItem("schedulesync_token", data.access_token);
+            currentUser = data.user;
+            showToast(`Logged in as ${currentUser.full_name}.`);
+            renderAppUI();
+            loadInitialData();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
 }
 
-async function handleRegister(payload) {
-    try {
-        const data = await apiRequest("/auth/register", {
-            method: "POST",
-            body: JSON.stringify(payload)
-        });
-        localStorage.setItem("schedulesync_token", data.access_token);
-        currentUser = data.user;
-        showToast("Account created successfully.");
-        renderAppUI();
-        loadInitialData();
-    } catch (err) {
-        showToast(err.message, "error");
-    }
+async function handleRegister(payload, btn = null) {
+    await withButtonLoading(btn, "Creating account...", async () => {
+        try {
+            const data = await apiRequest("/auth/register", {
+                method: "POST",
+                body: JSON.stringify(payload)
+            });
+            localStorage.setItem("schedulesync_token", data.access_token);
+            currentUser = data.user;
+            showToast("Account created successfully.");
+            renderAppUI();
+            loadInitialData();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
 }
 
 function handleLogout() {
@@ -313,7 +341,18 @@ function clearAllFriends() {
     onFriendCheckboxChange();
 }
 
+function showHeatmapLoading() {
+    const gridContainer = document.getElementById("heatmap-matrix-grid");
+    if (gridContainer) {
+        gridContainer.innerHTML = `<div class="py-14 flex flex-col items-center justify-center space-y-2 text-slate-400 text-xs">
+            <span class="btn-spinner text-blue-500" style="width:22px;height:22px;border-width:2.5px;"></span>
+            <span>Calculating availability heatmap...</span>
+        </div>`;
+    }
+}
+
 async function loadGroupHeatmap(groupId) {
+    showHeatmapLoading();
     try {
         const heatmap = await apiRequest(`/groups/${groupId}/heatmap`);
         renderHeatmap(heatmap);
@@ -323,6 +362,14 @@ async function loadGroupHeatmap(groupId) {
 }
 
 async function loadCustomHeatmap(userIds) {
+    if (!userIds || userIds.length < 2) {
+        const gridContainer = document.getElementById("heatmap-matrix-grid");
+        if (gridContainer) {
+            gridContainer.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">Select a group or at least one friend above to compare schedules.</div>`;
+        }
+        return;
+    }
+    showHeatmapLoading();
     try {
         const heatmap = await apiRequest(`/compare?user_ids=${userIds.join(",")}`);
         renderHeatmap(heatmap);
@@ -493,33 +540,44 @@ function closeSlotDetailModal() {
     document.getElementById("slot-detail-modal").classList.add("hidden");
 }
 
-async function handleCreateShareLink() {
+async function handleCreateShareLink(btn = null) {
     const groupId = document.getElementById("heatmap-group-select").value;
-    try {
-        const payload = {
-            title: groupId ? `Group Schedule Heatmap` : `${currentUser.full_name} Availability`,
-            group_id: groupId ? parseInt(groupId) : null,
-            user_id: groupId ? null : currentUser.id,
-            expires_in_days: 30
-        };
+    await withButtonLoading(btn, "Creating link...", async () => {
+        try {
+            const payload = {
+                title: groupId ? `Group Schedule Heatmap` : `${currentUser.full_name} Availability`,
+                group_id: groupId ? parseInt(groupId) : null,
+                user_id: groupId ? null : currentUser.id,
+                expires_in_days: 30
+            };
 
-        const result = await apiRequest("/share/create", {
-            method: "POST",
-            body: JSON.stringify(payload)
-        });
+            const result = await apiRequest("/share/create", {
+                method: "POST",
+                body: JSON.stringify(payload)
+            });
 
-        const fullUrl = `${window.location.origin}${result.share_url}`;
-        navigator.clipboard.writeText(fullUrl);
-        showToast("Share link copied to clipboard.");
-    } catch (err) {
-        showToast("Error creating share link: " + err.message, "error");
-    }
+            const fullUrl = `${window.location.origin}${result.share_url}`;
+            if (navigator.clipboard) {
+                await navigator.clipboard.writeText(fullUrl).catch(() => {});
+            }
+            showToast("Share link copied to clipboard.");
+        } catch (err) {
+            showToast("Error creating share link: " + err.message, "error");
+        }
+    });
 }
 
 // ==============================================================================
 // TAB 2: Timetable Editor & OCR
 // ==============================================================================
 async function loadMyTimetable() {
+    const container = document.getElementById("timetable-editor-grid");
+    if (container) {
+        container.innerHTML = `<div class="py-14 flex flex-col items-center justify-center space-y-2 text-slate-400 text-xs">
+            <span class="btn-spinner text-blue-500" style="width:22px;height:22px;border-width:2.5px;"></span>
+            <span>Loading your weekly schedule...</span>
+        </div>`;
+    }
     try {
         const data = await apiRequest("/timetable/my-slots");
         currentTimetableData = data;
@@ -640,32 +698,34 @@ function setAllTimetableSlots(busyState) {
     showToast(busyState ? "All slots marked busy (click Save to persist)." : "All slots marked free (click Save to persist).", "info");
 }
 
-async function saveTimetableSlots() {
+async function saveTimetableSlots(btn = null) {
     if (!currentTimetableData) return;
-    try {
-        const slotCount = currentTimetableData.time_slots.length;
-        const slotsPayload = [];
-        for (let d = 0; d < 5; d++) {
-            for (let t = 0; t < slotCount; t++) {
-                const s = currentTimetableData.slot_details[d][t];
-                slotsPayload.push({
-                    day_of_week: d,
-                    time_index: t,
-                    is_busy: s.is_busy,
-                    slot_code: s.slot_code,
-                    course_name: s.course_name
-                });
+    await withButtonLoading(btn, "Saving...", async () => {
+        try {
+            const slotCount = currentTimetableData.time_slots.length;
+            const slotsPayload = [];
+            for (let d = 0; d < 5; d++) {
+                for (let t = 0; t < slotCount; t++) {
+                    const s = currentTimetableData.slot_details[d][t];
+                    slotsPayload.push({
+                        day_of_week: d,
+                        time_index: t,
+                        is_busy: s.is_busy,
+                        slot_code: s.slot_code,
+                        course_name: s.course_name
+                    });
+                }
             }
-        }
 
-        await apiRequest("/timetable/update-slots", {
-            method: "POST",
-            body: JSON.stringify({ slots: slotsPayload })
-        });
-        showToast("Schedule updated successfully.");
-    } catch (err) {
-        showToast("Failed to save schedule: " + err.message, "error");
-    }
+            await apiRequest("/timetable/update-slots", {
+                method: "POST",
+                body: JSON.stringify({ slots: slotsPayload })
+            });
+            showToast("Schedule updated successfully.");
+        } catch (err) {
+            showToast("Failed to save schedule: " + err.message, "error");
+        }
+    });
 }
 
 async function clearAllTimetableSlots() {
@@ -898,40 +958,44 @@ async function loadGroupsHub() {
     }
 }
 
-async function handleCreateGroup(name, description) {
+async function handleCreateGroup(name, description, btn = null) {
     if (!name || name.trim().length < 2) {
         showToast("Please enter group name.", "error");
         return;
     }
-    try {
-        const res = await apiRequest("/groups/create", {
-            method: "POST",
-            body: JSON.stringify({ name: name.trim(), description: description ? description.trim() : null })
-        });
-        showToast(res.message);
-        document.getElementById("create-group-modal").classList.add("hidden");
-        loadGroupsHub();
-    } catch (err) {
-        showToast(err.message, "error");
-    }
+    await withButtonLoading(btn, "Creating...", async () => {
+        try {
+            const res = await apiRequest("/groups/create", {
+                method: "POST",
+                body: JSON.stringify({ name: name.trim(), description: description ? description.trim() : null })
+            });
+            showToast(res.message);
+            document.getElementById("create-group-modal").classList.add("hidden");
+            loadGroupsHub();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
 }
 
-async function handleJoinGroup(inviteCode) {
+async function handleJoinGroup(inviteCode, btn = null) {
     if (!inviteCode || inviteCode.trim().length < 4) {
         showToast("Enter invite code.", "error");
         return;
     }
-    try {
-        const res = await apiRequest("/groups/join", {
-            method: "POST",
-            body: JSON.stringify({ invite_code: inviteCode.trim().toUpperCase() })
-        });
-        showToast(res.message);
-        document.getElementById("join-group-input").value = "";
-        loadGroupsHub();
-    } catch (err) {
-        showToast(err.message, "error");
-    }
+    await withButtonLoading(btn, "Joining...", async () => {
+        try {
+            const res = await apiRequest("/groups/join", {
+                method: "POST",
+                body: JSON.stringify({ invite_code: inviteCode.trim().toUpperCase() })
+            });
+            showToast(res.message);
+            document.getElementById("join-group-input").value = "";
+            loadGroupsHub();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
 }
 
 function viewGroupHeatmapDirect(groupId) {
