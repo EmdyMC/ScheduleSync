@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status, Depends, Response
+from fastapi import APIRouter, HTTPException, status, Depends, Response, Body
 from app.schemas import UserRegister, UserLogin, UserProfileUpdate
 from app.database import fetch_one, execute_insert, execute_modify, get_db_context
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
@@ -144,6 +144,18 @@ def update_profile(payload: UserProfileUpdate, current_user: dict = Depends(get_
         (current_user["id"],)
     )
     return {"message": "Profile updated successfully.", "user": updated_user}
+
+@router.put("/password")
+def change_password(payload: dict = Body(...), current_user: dict = Depends(get_current_user)):
+    current_pw = payload.get("current_password", "")
+    new_pw = payload.get("new_password", "")
+    if not current_pw or len(new_pw) < 6:
+        raise HTTPException(status_code=400, detail="Current password and a new password (6+ chars) are required.")
+    user = fetch_one("SELECT id, password_hash FROM users WHERE id = ?", (current_user["id"],))
+    if not user or not verify_password(current_pw, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    execute_modify("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_pw), current_user["id"]))
+    return {"message": "Password updated successfully."}
 
 @router.post("/logout")
 def logout(response: Response):

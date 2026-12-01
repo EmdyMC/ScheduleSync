@@ -90,7 +90,7 @@ function showToast(message, type = "success") {
         warning: "bg-amber-600 text-white"
     };
 
-    toast.className = `px-4 py-2.5 rounded-lg shadow-xl flex items-center space-x-3 text-xs font-semibold transition-all transform duration-300 opacity-0 translate-y-2 border border-slate-700/50 ${bgColors[type] || bgColors.info}`;
+    toast.className = `px-4 py-2.5 rounded-lg shadow-xl flex items-center space-x-3 text-xs font-semibold transition-all transform duration-300 opacity-0 -translate-y-2 border border-slate-700/50 ${bgColors[type] || bgColors.info}`;
     toast.innerHTML = `
         <span>${message}</span>
         <button onclick="this.parentElement.remove()" class="ml-2 opacity-75 hover:opacity-100 focus:outline-none">&times;</button>
@@ -98,19 +98,30 @@ function showToast(message, type = "success") {
 
     container.appendChild(toast);
     setTimeout(() => {
-        toast.classList.remove("opacity-0", "translate-y-2");
+        toast.classList.remove("opacity-0", "-translate-y-2");
     }, 10);
 
     setTimeout(() => {
-        toast.classList.add("opacity-0", "translate-y-2");
+        toast.classList.add("opacity-0", "-translate-y-2");
         setTimeout(() => toast.remove(), 300);
     }, 3500);
 }
 
-// Authentication
+// Authentication & Password Reset
+let pendingResetToken = null;
+
 async function initApp() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const resetToken = urlParams.get("reset_token");
+    if (resetToken) {
+        pendingResetToken = resetToken;
+        renderAuthUI();
+        if (typeof toggleAuthForm === "function") toggleAuthForm("reset");
+        return;
+    }
+
     const token = localStorage.getItem("schedulesync_token");
-    if (!token) {
+    if (!token || token === "undefined" || token === "null") {
         renderAuthUI();
         return;
     }
@@ -178,7 +189,108 @@ async function handleRegister(payload, btn = null) {
     });
 }
 
+async function handleForgotPassword(email, btn = null) {
+    await withButtonLoading(btn, "Sending link...", async () => {
+        try {
+            const res = await apiRequest("/auth/forgot-password", {
+                method: "POST",
+                body: JSON.stringify({ email })
+            });
+            showToast(res.message, "info");
+            if (typeof toggleAuthForm === "function") toggleAuthForm("login");
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+}
+
+async function handleResetPassword(newPassword, confirmPassword, btn = null) {
+    if (newPassword !== confirmPassword) {
+        showToast("Passwords do not match.", "error");
+        return;
+    }
+    await withButtonLoading(btn, "Updating password...", async () => {
+        try {
+            const res = await apiRequest("/auth/reset-password", {
+                method: "POST",
+                body: JSON.stringify({ token: pendingResetToken, new_password: newPassword })
+            });
+            showToast(res.message);
+            pendingResetToken = null;
+            window.history.replaceState({}, document.title, window.location.pathname);
+            if (typeof toggleAuthForm === "function") toggleAuthForm("login");
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+}
+
+function toggleProfileMenu(e) {
+    if (e) e.stopPropagation();
+    const menu = document.getElementById("profile-dropdown-menu");
+    if (menu) menu.classList.toggle("hidden");
+}
+
+window.addEventListener("click", (e) => {
+    const wrapper = document.getElementById("profile-menu-wrapper");
+    const menu = document.getElementById("profile-dropdown-menu");
+    if (menu && wrapper && !wrapper.contains(e.target)) {
+        menu.classList.add("hidden");
+    }
+});
+
+function openProfileSettingsModal() {
+    const menu = document.getElementById("profile-dropdown-menu");
+    if (menu) menu.classList.add("hidden");
+    if (currentUser) {
+        document.getElementById("profile-display-name-input").value = currentUser.full_name || "";
+    }
+    document.getElementById("profile-current-password").value = "";
+    document.getElementById("profile-new-password").value = "";
+    document.getElementById("profile-settings-modal").classList.remove("hidden");
+}
+
+async function handleUpdateDisplayName(newName, btn = null) {
+    const trimmed = (newName || "").trim();
+    if (trimmed.length < 2) {
+        showToast("Display name must be at least 2 characters.", "error");
+        return;
+    }
+    await withButtonLoading(btn, "Saving...", async () => {
+        try {
+            const res = await apiRequest("/auth/profile", {
+                method: "PUT",
+                body: JSON.stringify({ full_name: trimmed })
+            });
+            currentUser = res.user;
+            renderAppUI();
+            showToast("Display name updated.");
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+}
+
+async function handleChangePassword(currentPassword, newPassword, btn = null) {
+    await withButtonLoading(btn, "Updating...", async () => {
+        try {
+            const res = await apiRequest("/auth/password", {
+                method: "PUT",
+                body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+            });
+            showToast(res.message);
+            document.getElementById("profile-current-password").value = "";
+            document.getElementById("profile-new-password").value = "";
+            document.getElementById("profile-settings-modal").classList.add("hidden");
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+}
+
 function handleLogout() {
+    const menu = document.getElementById("profile-dropdown-menu");
+    if (menu) menu.classList.add("hidden");
     localStorage.removeItem("schedulesync_token");
     currentUser = null;
     showToast("Logged out.", "info");
@@ -404,17 +516,41 @@ function renderHeatmap(data) {
         participantsContainer.appendChild(chip);
     });
 
-    // Best Slots Recommendations
+    // Coalesce continuous 100% free slots per day
     const bestSlotsBanner = document.getElementById("heatmap-best-slots-banner");
     const bestSlotsList = document.getElementById("heatmap-best-slots-list");
     bestSlotsList.innerHTML = "";
-    
-    if (data.best_slots.length > 0) {
+
+    const dayFullNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+    const coalescedWindows = [];
+    if (Array.isArray(data.grid) && data.total_users > 0) {
+        data.grid.forEach((dayRow, dayIdx) => {
+            let runStart = null;
+            let runEnd = null;
+            dayRow.forEach((cell) => {
+                const isAllFree = !cell.is_lunch && cell.free_count === cell.total_users;
+                if (isAllFree) {
+                    const [startStr, endStr] = cell.time_range.split(" - ");
+                    if (!runStart) runStart = startStr;
+                    runEnd = endStr;
+                } else if (runStart) {
+                    coalescedWindows.push({ day: dayFullNames[dayIdx] || data.days[dayIdx], range: `${runStart} - ${runEnd}` });
+                    runStart = null;
+                    runEnd = null;
+                }
+            });
+            if (runStart) {
+                coalescedWindows.push({ day: dayFullNames[dayIdx] || data.days[dayIdx], range: `${runStart} - ${runEnd}` });
+            }
+        });
+    }
+
+    if (coalescedWindows.length > 0) {
         bestSlotsBanner.classList.remove("hidden");
-        data.best_slots.slice(0, 8).forEach(slot => {
+        coalescedWindows.forEach(win => {
             const badge = document.createElement("span");
-            badge.className = "inline-flex items-center px-2 py-0.5 bg-emerald-950/80 border border-emerald-700 text-emerald-300 rounded text-xs font-semibold mr-2 mb-1";
-            badge.textContent = `${slot.day} ${slot.time_range}`;
+            badge.className = "inline-flex items-center px-2.5 py-1 bg-emerald-950/80 border border-emerald-700/80 text-emerald-300 rounded-lg text-xs font-semibold mr-2 mb-1.5";
+            badge.textContent = `${win.day} ${win.range}`;
             bestSlotsList.appendChild(badge);
         });
     } else {

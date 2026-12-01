@@ -4,6 +4,7 @@ const { Pool } = require("pg");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 
 // ==============================================================================
 // Configuration & Schedule Constants (5 days x 13 slots, 8:00 AM - 7:25 PM)
@@ -375,6 +376,159 @@ router.put("/auth/profile", requireAuth, async (req, res, next) => {
       [req.user.id]
     );
     res.json({ message: "Profile updated.", user: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put("/auth/password", requireAuth, async (req, res, next) => {
+  try {
+    const { current_password, new_password } = req.body || {};
+    if (!current_password || !new_password) {
+      return res.status(400).json({ detail: "Current password and new password are required." });
+    }
+    if (new_password.length < 6) {
+      return res.status(400).json({ detail: "New password must be at least 6 characters." });
+    }
+
+    const user = await queryOne("SELECT id, password_hash FROM users WHERE id = $1", [req.user.id]);
+    if (!user || !(await bcrypt.compare(current_password, user.password_hash))) {
+      return res.status(400).json({ detail: "Current password is incorrect." });
+    }
+
+    const newHash = await bcrypt.hash(new_password, 10);
+    await getPool().query("UPDATE users SET password_hash = $1 WHERE id = $2", [newHash, req.user.id]);
+    res.json({ message: "Password updated successfully." });
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function sendPasswordResetEmail(toEmail, fullName, resetUrl) {
+  const htmlBody = `
+    <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; background: #0f1624; color: #f8fafc; border-radius: 12px;">
+      <h2 style="margin-top: 0; color: #38bdf8;">ScheduleSync Password Reset</h2>
+      <p>Hi ${fullName || "there"},</p>
+      <p>We received a request to reset your ScheduleSync password. Click the button below to choose a new password (valid for 30 minutes):</p>
+      <p style="margin: 24px 0;">
+        <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">Reset Password</a>
+      </p>
+      <p style="font-size: 12px; color: #94a3b8;">If you didn't request this, you can safely ignore this email.</p>
+    </div>
+  `;
+
+  if (process.env.RESEND_API_KEY) {
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM || "ScheduleSync <onboarding@resend.dev>",
+        to: [toEmail],
+        subject: "Reset your ScheduleSync password",
+        html: htmlBody
+      })
+    });
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`Email provider error: ${errText}`);
+    }
+    return true;
+  }
+
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT || "587", 10),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
+    await transporter.sendMail({
+      from: process.env.EMAIL_FROM || process.env.SMTP_USER,
+      to: toEmail,
+      subject: "Reset your ScheduleSync password",
+      html: htmlBody
+    });
+    return true;
+  }
+
+  return false;
+}
+
+router.post("/auth/forgot-password", async (req, res, next) => {
+  try {
+    const email = (req.body?.email || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      return res.status(400).json({ detail: "Please enter a valid email address." });
+    }
+
+    const emailConfigured = Boolean(
+      process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+    );
+    if (!emailConfigured) {
+      return res.status(503).json({
+        detail: "Password reset email is not configured on this server yet. Ask the admin to set RESEND_API_KEY or SMTP environment variables."
+      });
+    }
+
+    const user = await queryOne(
+      "SELECT id, email, full_name, password_hash FROM users WHERE LOWER(email) = LOWER($1)",
+      [email]
+    );
+
+    if (user) {
+      const resetToken = jwt.sign(
+        { sub: String(user.id), purpose: "password_reset" },
+        SECRET_KEY + user.password_hash,
+        { expiresIn: "30m" }
+      );
+      const origin = req.headers.origin || process.env.URL || "https://vitschedulesync.netlify.app";
+      const resetUrl = `${origin.replace(/\/$/, "")}/?reset_token=${encodeURIComponent(resetToken)}`;
+      await sendPasswordResetEmail(user.email, user.full_name, resetUrl);
+    }
+
+    res.json({
+      message: "If an account with that email exists, a password reset link has been sent."
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/auth/reset-password", async (req, res, next) => {
+  try {
+    const { token, new_password } = req.body || {};
+    if (!token || !new_password) {
+      return res.status(400).json({ detail: "Reset token and new password are required." });
+    }
+    if (new_password.length < 6) {
+      return res.status(400).json({ detail: "Password must be at least 6 characters." });
+    }
+
+    const decoded = jwt.decode(token);
+    if (!decoded || !decoded.sub || decoded.purpose !== "password_reset") {
+      return res.status(400).json({ detail: "Invalid or expired reset link." });
+    }
+
+    const user = await queryOne("SELECT id, password_hash FROM users WHERE id = $1", [parseInt(decoded.sub, 10)]);
+    if (!user) {
+      return res.status(400).json({ detail: "Invalid or expired reset link." });
+    }
+
+    try {
+      jwt.verify(token, SECRET_KEY + user.password_hash);
+    } catch (_) {
+      return res.status(400).json({ detail: "Reset link has expired or has already been used." });
+    }
+
+    const newHash = await bcrypt.hash(new_password, 10);
+    await getPool().query("UPDATE users SET password_hash = $1 WHERE id = $2", [newHash, user.id]);
+    res.json({ message: "Password reset successful. You can now log in." });
   } catch (err) {
     next(err);
   }
