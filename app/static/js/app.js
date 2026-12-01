@@ -193,15 +193,19 @@ function switchTab(tabId) {
     tabs.forEach(t => {
         const content = document.getElementById(`tab-content-${t}`);
         const navBtn = document.getElementById(`nav-tab-${t}`);
+        const mobileNavBtn = document.getElementById(`mobile-nav-tab-${t}`);
         if (content) {
             content.classList.toggle("hidden", t !== tabId);
         }
         if (navBtn) {
-            if (t === tabId) {
-                navBtn.className = "px-4 py-1.5 rounded-lg font-semibold bg-blue-600 text-white shadow transition-all";
-            } else {
-                navBtn.className = "px-4 py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition-all";
-            }
+            navBtn.className = (t === tabId)
+                ? "px-4 py-1.5 rounded-lg font-semibold bg-blue-600 text-white shadow transition-all"
+                : "px-4 py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition-all";
+        }
+        if (mobileNavBtn) {
+            mobileNavBtn.className = (t === tabId)
+                ? "px-3 py-1 rounded-lg font-semibold bg-blue-600 text-white shadow transition-all"
+                : "px-3 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition-all";
         }
     });
 
@@ -753,7 +757,7 @@ async function loadFriendsHub() {
         } else {
             data.incoming_requests.forEach(req => {
                 const card = document.createElement("div");
-                card.className = "flex items-center justify-between p-2.5 bg-slate-900 border border-slate-800 rounded-lg";
+                card.className = "flex items-center justify-between p-2.5 bg-slate-900/90 border border-slate-800 rounded-xl";
                 card.innerHTML = `
                     <div class="flex items-center space-x-2.5">
                         <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-white text-xs" style="background-color: ${req.avatar_color || '#2563eb'}">
@@ -765,12 +769,43 @@ async function loadFriendsHub() {
                         </div>
                     </div>
                     <div class="flex items-center space-x-1.5">
-                        <button onclick="respondFriendRequest(${req.request_id}, 'accepted')" class="px-2 py-1 bg-emerald-600 text-white rounded text-xs font-semibold hover:bg-emerald-700">Accept</button>
-                        <button onclick="respondFriendRequest(${req.request_id}, 'rejected')" class="px-2 py-1 bg-slate-800 text-slate-300 rounded text-xs font-semibold hover:bg-slate-700">Decline</button>
+                        <button onclick="respondFriendRequest(${req.request_id}, 'accepted', this)" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700">Accept</button>
+                        <button onclick="respondFriendRequest(${req.request_id}, 'rejected', this)" class="px-2.5 py-1 bg-slate-800 text-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-700">Decline</button>
                     </div>
                 `;
                 incomingContainer.appendChild(card);
             });
+        }
+
+        // Outgoing Requests
+        const outgoingContainer = document.getElementById("outgoing-requests-list");
+        if (outgoingContainer) {
+            outgoingContainer.innerHTML = "";
+            const outgoing = data.outgoing_requests || [];
+            if (outgoing.length === 0) {
+                outgoingContainer.innerHTML = '<p class="text-xs text-slate-500 italic">No outgoing requests.</p>';
+            } else {
+                outgoing.forEach(req => {
+                    const card = document.createElement("div");
+                    card.className = "flex items-center justify-between p-2.5 bg-slate-900/90 border border-slate-800 rounded-xl";
+                    card.innerHTML = `
+                        <div class="flex items-center space-x-2.5">
+                            <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-white text-xs bg-slate-700">
+                                ${req.full_name.charAt(0)}
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-slate-200">${req.full_name}</div>
+                                <div class="text-[10px] text-slate-500">${req.reg_no || `@${req.username}`}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-1.5">
+                            <span class="px-2 py-0.5 bg-amber-950/60 text-amber-300 border border-amber-800/70 rounded text-[10px] font-semibold">Pending</span>
+                            <button onclick="cancelFriendRequest(${req.receiver_id}, this)" class="px-2 py-1 bg-slate-800 text-slate-300 rounded-lg text-[11px] font-semibold hover:bg-rose-950 hover:text-rose-300">Cancel</button>
+                        </div>
+                    `;
+                    outgoingContainer.appendChild(card);
+                });
+            }
         }
 
         // Friends List
@@ -781,7 +816,7 @@ async function loadFriendsHub() {
         } else {
             data.friends.forEach(f => {
                 const card = document.createElement("div");
-                card.className = "flex items-center justify-between p-2.5 bg-slate-900 border border-slate-800 rounded-lg hover:border-slate-700 transition-colors";
+                card.className = "flex items-center justify-between p-2.5 bg-slate-900/90 border border-slate-800 rounded-xl hover:border-slate-700 transition-colors";
                 card.innerHTML = `
                     <div class="flex items-center space-x-2.5">
                         <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-xs" style="background-color: ${f.avatar_color || '#2563eb'}">
@@ -793,10 +828,10 @@ async function loadFriendsHub() {
                         </div>
                     </div>
                     <div class="flex items-center space-x-2">
-                        <button onclick="quickCompareWithFriend(${f.id})" class="px-2.5 py-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded text-xs font-semibold transition-colors">
+                        <button onclick="quickCompareWithFriend(${f.id})" class="px-2.5 py-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded-lg text-xs font-semibold transition-colors">
                             Compare
                         </button>
-                        <button onclick="removeFriend(${f.id})" class="p-1 text-slate-500 hover:text-rose-400 transition-colors" title="Remove">
+                        <button onclick="removeFriend(${f.id}, this)" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800/60 transition-colors" title="Remove">
                             &times;
                         </button>
                     </div>
@@ -843,12 +878,12 @@ function renderSearchResults(results) {
         let actionBtn = "";
         if (res.friendship_status === "friend") {
             actionBtn = `<span class="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-800 rounded text-[10px] font-bold">Connected</span>`;
-        } else if (res.friendship_status === "request_sent") {
+        } else if (res.friendship_status === "request_sent" || res.friendship_status === "pending_sent") {
             actionBtn = `<span class="px-2 py-0.5 bg-amber-950 text-amber-400 border border-amber-800 rounded text-[10px] font-bold">Pending</span>`;
-        } else if (res.friendship_status === "request_received") {
-            actionBtn = `<button onclick="respondFriendRequest(${res.friendship_id}, 'accepted')" class="px-2 py-1 bg-emerald-600 text-white rounded text-xs font-semibold">Accept</button>`;
+        } else if (res.friendship_status === "request_received" || res.friendship_status === "pending_received") {
+            actionBtn = `<button onclick="respondFriendRequest(${res.friendship_id}, 'accepted', this)" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold hover:bg-emerald-700">Accept</button>`;
         } else {
-            actionBtn = `<button onclick="sendFriendRequest(${res.id})" class="px-2 py-1 bg-blue-600 text-white rounded text-xs font-semibold hover:bg-blue-700">+ Add</button>`;
+            actionBtn = `<button onclick="sendFriendRequest(${res.id}, this)" class="px-2.5 py-1 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700">+ Add</button>`;
         }
 
         item.innerHTML = `
@@ -867,41 +902,65 @@ function renderSearchResults(results) {
     });
 }
 
-async function sendFriendRequest(userId) {
-    try {
-        const res = await apiRequest("/friends/request", {
-            method: "POST",
-            body: JSON.stringify({ target_user_id: userId })
-        });
-        showToast(res.message);
-        loadFriendsHub();
-    } catch (err) {
-        showToast(err.message, "error");
+async function sendFriendRequest(userId, btn = null) {
+    let sent = false;
+    await withButtonLoading(btn, "Sending...", async () => {
+        try {
+            const res = await apiRequest("/friends/request", {
+                method: "POST",
+                body: JSON.stringify({ target_user_id: userId })
+            });
+            sent = true;
+            showToast(res.message);
+            loadFriendsHub();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+    if (sent && btn && btn.parentElement) {
+        btn.outerHTML = `<span class="px-2 py-0.5 bg-amber-950 text-amber-400 border border-amber-800 rounded text-[10px] font-bold">Pending</span>`;
     }
 }
 
-async function respondFriendRequest(friendshipId, action) {
-    try {
-        const res = await apiRequest("/friends/respond", {
-            method: "POST",
-            body: JSON.stringify({ friendship_id: friendshipId, action: action })
-        });
-        showToast(res.message);
-        loadFriendsHub();
-    } catch (err) {
-        showToast(err.message, "error");
-    }
+async function respondFriendRequest(friendshipId, action, btn = null) {
+    const label = action === "accepted" ? "Accepting..." : "Declining...";
+    await withButtonLoading(btn, label, async () => {
+        try {
+            const res = await apiRequest("/friends/respond", {
+                method: "POST",
+                body: JSON.stringify({ friendship_id: friendshipId, action: action })
+            });
+            showToast(res.message);
+            loadFriendsHub();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
 }
 
-async function removeFriend(friendId) {
+async function cancelFriendRequest(receiverId, btn = null) {
+    await withButtonLoading(btn, "Canceling...", async () => {
+        try {
+            await apiRequest(`/friends/${receiverId}`, { method: "DELETE" });
+            showToast("Friend request canceled.", "info");
+            loadFriendsHub();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
+}
+
+async function removeFriend(friendId, btn = null) {
     if (!confirm("Remove this connection?")) return;
-    try {
-        await apiRequest(`/friends/${friendId}`, { method: "DELETE" });
-        showToast("Connection removed.");
-        loadFriendsHub();
-    } catch (err) {
-        showToast(err.message, "error");
-    }
+    await withButtonLoading(btn, "...", async () => {
+        try {
+            await apiRequest(`/friends/${friendId}`, { method: "DELETE" });
+            showToast("Connection removed.");
+            loadFriendsHub();
+        } catch (err) {
+            showToast(err.message, "error");
+        }
+    });
 }
 
 function quickCompareWithFriend(friendId) {
@@ -1006,4 +1065,20 @@ function viewGroupHeatmapDirect(groupId) {
     }, 80);
 }
 
-window.addEventListener("DOMContentLoaded", initApp);
+function hideNetlifyInjectedOverlays() {
+    const selectors = [
+        "#netlify-drawer",
+        "[id^='netlify-']",
+        "[class*='netlify-drawer']",
+        "[data-netlify-deploy-preview]",
+        "iframe[src*='netlify']"
+    ];
+    document.querySelectorAll(selectors.join(",")).forEach(el => el.remove());
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+    hideNetlifyInjectedOverlays();
+    const obs = new MutationObserver(() => hideNetlifyInjectedOverlays());
+    obs.observe(document.documentElement, { childList: true, subtree: true });
+    initApp();
+});

@@ -179,6 +179,10 @@ button:disabled {
 /* Hide Netlify pre-launch / powered-by overlay if injected */
 #netlify-drawer,
 [id^="netlify-"],
-[class*="netlify-drawer"] {
+[class*="netlify-drawer"],
+[data-netlify-deploy-preview],
+iframe[src*="netlify"] {
     display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
 }
