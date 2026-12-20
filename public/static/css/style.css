@@ -1,16 +1,16 @@
 /* ==============================================================================
-   ScheduleSync - "Obsidian Aurora" Theme
+   ScheduleSync - Clean Professional Dark Theme
    ============================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
-    --bg-canvas: #060911;
-    --bg-surface: rgba(15, 22, 36, 0.78);
-    --bg-surface-solid: #0f1624;
-    --border-subtle: rgba(148, 163, 184, 0.12);
-    --border-hover: rgba(56, 189, 248, 0.35);
-    --accent-blue: #2563eb;
-    --accent-cyan: #06b6d4;
+    --bg-canvas: #090d16;
+    --bg-surface: #111827;
+    --bg-surface-elevated: #161f30;
+    --border-subtle: #1f2937;
+    --border-strong: #334155;
+    --accent-primary: #2563eb;
+    --accent-primary-hover: #1d4ed8;
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
 }
@@ -19,50 +19,87 @@
     box-sizing: border-box;
 }
 
+html, body {
+    -webkit-tap-highlight-color: transparent;
+}
+
 body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: var(--bg-canvas);
-    background-image:
-        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(37, 99, 235, 0.18), transparent 70%),
-        radial-gradient(ellipse 50% 35% at 85% 5%, rgba(6, 182, 212, 0.10), transparent 60%),
-        radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 24px 24px;
-    background-attachment: fixed;
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
-}
-
-h1, h2, h3, .font-display {
-    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
 }
 
 code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
 }
 
-/* Frosted Glass Surfaces */
-.aurora-header {
-    background: rgba(6, 9, 17, 0.78);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+/* Header & Surface Cards */
+.app-header {
+    background-color: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border-subtle);
 }
 
-.aurora-card {
-    background: var(--bg-surface);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+.surface-card {
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    border-radius: 14px;
+    border-radius: 12px;
     transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.aurora-card:hover {
-    border-color: rgba(148, 163, 184, 0.22);
+.surface-card:hover {
+    border-color: var(--border-strong);
 }
 
-.brand-gradient {
-    background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
+.btn-primary {
+    background-color: var(--accent-primary);
+    color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-primary-hover);
+}
+
+/* Tab & Modal Smooth Animations */
+@keyframes tabFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-tab-in {
+    animation: tabFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes modalSlideIn {
+    from {
+        opacity: 0;
+        transform: scale(0.97) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.animate-modal-in {
+    animation: modalSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Sticky Day Column for Responsive Mobile Horizontal Scroll */
+.sticky-day-col {
+    position: sticky;
+    left: 0;
+    z-index: 15;
+    background-color: #0f1623;
+    box-shadow: 2px 0 6px rgba(0, 0, 0, 0.35);
 }
 
 /* Heatmap Cells (5-stop availability gradient) */
@@ -72,17 +109,23 @@ code, pre, .font-mono {
     cursor: pointer;
     border: 2px solid #090d16;
     border-radius: 6px;
+    touch-action: manipulation;
+    min-height: 48px;
 }
 
 .heatmap-cell:hover {
-    transform: translateY(-2px) scale(1.03);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
     z-index: 20;
     outline: 2px solid #ffffff;
 }
 
+.heatmap-cell:active {
+    transform: scale(0.97);
+}
+
 .cell-lunch {
-    background-color: rgba(30, 41, 59, 0.65) !important;
+    background-color: #1e293b !important;
     color: #64748b !important;
     cursor: default;
     border: 2px solid #090d16;
@@ -96,6 +139,8 @@ code, pre, .font-mono {
     user-select: none;
     border-radius: 7px;
     border: 1px solid transparent;
+    touch-action: manipulation;
+    min-height: 48px;
 }
 
 .slot-editable.is-busy {
@@ -120,40 +165,18 @@ code, pre, .font-mono {
     border-color: #3fb950;
 }
 
-/* Minimal Scrollbars */
-::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-}
-::-webkit-scrollbar-track {
-    background: #060911;
-}
-::-webkit-scrollbar-thumb {
-    background: #1e293b;
-    border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: #334155;
-}
-
-#toast-container {
-    pointer-events: none;
-}
-#toast-container > * {
-    pointer-events: auto;
+.slot-editable:active {
+    transform: scale(0.96);
 }
 
 /* Tactile Button Feedback & Loading Spinner */
 button, .btn-interactive {
-    transition: transform 0.1s ease, filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-}
-
-button:hover:not(:disabled), .btn-interactive:hover:not(:disabled) {
-    filter: brightness(1.08);
+    touch-action: manipulation;
+    transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
 button:active:not(:disabled), .btn-interactive:active:not(:disabled) {
-    transform: scale(0.96);
+    transform: scale(0.97);
 }
 
 button:disabled {
@@ -174,6 +197,29 @@ button:disabled {
     border-radius: 9999px;
     animation: spinSlow 0.65s linear infinite;
     vertical-align: middle;
+}
+
+/* Minimal Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+}
+
+#toast-container {
+    pointer-events: none;
+}
+#toast-container > * {
+    pointer-events: auto;
 }
 
 /* Hide Netlify pre-launch / powered-by overlay if injected */

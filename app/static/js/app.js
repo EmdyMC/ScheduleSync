@@ -307,17 +307,24 @@ function switchTab(tabId) {
         const navBtn = document.getElementById(`nav-tab-${t}`);
         const mobileNavBtn = document.getElementById(`mobile-nav-tab-${t}`);
         if (content) {
-            content.classList.toggle("hidden", t !== tabId);
+            if (t === tabId) {
+                content.classList.remove("hidden", "animate-tab-in");
+                void content.offsetWidth;
+                content.classList.add("animate-tab-in");
+            } else {
+                content.classList.add("hidden");
+                content.classList.remove("animate-tab-in");
+            }
         }
         if (navBtn) {
             navBtn.className = (t === tabId)
-                ? "px-4 py-1.5 rounded-lg font-semibold bg-blue-600 text-white shadow transition-all"
-                : "px-4 py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition-all";
+                ? "px-4 py-2 rounded-lg font-semibold bg-blue-600 text-white shadow-sm"
+                : "px-4 py-2 rounded-lg font-medium text-slate-400 hover:text-white";
         }
         if (mobileNavBtn) {
             mobileNavBtn.className = (t === tabId)
-                ? "px-3 py-1 rounded-lg font-semibold bg-blue-600 text-white shadow transition-all"
-                : "px-3 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition-all";
+                ? "py-2 rounded-lg font-semibold bg-blue-600 text-white text-center"
+                : "py-2 rounded-lg font-medium text-slate-400 hover:text-white text-center";
         }
     });
 
@@ -407,9 +414,9 @@ async function loadHeatmapControls() {
         } else {
             myFriendsList.forEach(f => {
                 const item = document.createElement("label");
-                item.className = "inline-flex items-center space-x-1.5 text-xs bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-md cursor-pointer hover:bg-slate-700 transition-all text-slate-200";
+                item.className = "inline-flex items-center space-x-2 text-xs bg-slate-800/90 border border-slate-700 px-3 py-2 rounded-xl cursor-pointer hover:bg-slate-700 transition-colors text-slate-200 select-none";
                 item.innerHTML = `
-                    <input type="checkbox" class="friend-compare-checkbox rounded bg-slate-900 border-slate-600 text-blue-600 focus:ring-blue-500" value="${f.id}" onchange="onFriendCheckboxChange()">
+                    <input type="checkbox" class="friend-compare-checkbox w-4 h-4 rounded bg-slate-900 border-slate-600 text-blue-600 focus:ring-blue-500" value="${f.id}" onchange="onFriendCheckboxChange()">
                     <span>${f.full_name}</span>
                 `;
                 friendsContainer.appendChild(item);
@@ -564,7 +571,7 @@ function renderHeatmap(data) {
     // Header Row (Times across top)
     const thead = document.createElement("thead");
     let headerHtml = `<tr class="bg-slate-900 text-slate-300 font-bold border-b border-slate-800">
-        <th class="py-2.5 px-2 w-20 text-left uppercase tracking-wider text-[11px] font-extrabold text-slate-400">Day</th>`;
+        <th class="py-3 px-2.5 w-16 text-left uppercase tracking-wider text-[11px] font-extrabold text-slate-400 sticky-day-col">Day</th>`;
     data.time_slots.forEach((tLabel, tIdx) => {
         headerHtml += `<th class="py-2.5 px-1 font-bold text-slate-300 border-l border-slate-800">
             <div>${tLabel}</div>
@@ -581,7 +588,7 @@ function renderHeatmap(data) {
         const tr = document.createElement("tr");
         tr.className = "border-b border-slate-800/80";
         
-        let rowHtml = `<td class="py-2.5 px-2 font-bold text-slate-300 bg-slate-900/90 text-left border-r border-slate-800 text-xs">
+        let rowHtml = `<td class="py-3 px-2.5 font-bold text-slate-200 text-left border-r border-slate-800 text-xs sticky-day-col">
             ${data.days[dayIdx]}
         </td>`;
 
@@ -733,6 +740,9 @@ let paintTargetBusy = 1;
 window.addEventListener("mouseup", () => {
     isPaintingSlots = false;
 });
+window.addEventListener("pointerup", () => {
+    isPaintingSlots = false;
+});
 
 function renderTimetableEditor(data) {
     const container = document.getElementById("timetable-editor-grid");
@@ -742,11 +752,11 @@ function renderTimetableEditor(data) {
     table.className = "w-full border-collapse text-center table-fixed text-xs select-none";
 
     const thead = document.createElement("thead");
-    let headerHtml = `<tr class="bg-slate-950/60 text-slate-300 font-bold border-b border-slate-800">
-        <th class="py-2.5 px-2 w-16 text-left uppercase text-slate-400">Day</th>`;
+    let headerHtml = `<tr class="bg-slate-900 text-slate-300 font-bold border-b border-slate-800">
+        <th class="py-3 px-2.5 w-16 text-left uppercase text-slate-400 sticky-day-col">Day</th>`;
     data.time_slots.forEach((tLabel, tIdx) => {
         const endTime = data.time_ranges[tIdx] ? data.time_ranges[tIdx].split(' - ')[1] : '';
-        headerHtml += `<th class="py-2 px-1 font-semibold text-slate-300 border-l border-slate-800/70">
+        headerHtml += `<th class="py-2.5 px-1 font-semibold text-slate-300 border-l border-slate-800/70">
             <div>${tLabel}</div>
             <div class="text-[9px] font-normal text-slate-500">${endTime ? 'to ' + endTime : ''}</div>
         </th>`;
@@ -760,13 +770,13 @@ function renderTimetableEditor(data) {
         const tr = document.createElement("tr");
         tr.className = "border-b border-slate-800/70";
 
-        let rowHtml = `<td class="py-2.5 px-2 font-bold text-slate-300 bg-slate-950/50 text-left border-r border-slate-800 uppercase">
+        let rowHtml = `<td class="py-3 px-2.5 font-bold text-slate-200 text-left border-r border-slate-800 uppercase sticky-day-col">
             ${data.days[dayIdx]}
         </td>`;
 
         dayRow.forEach((slot, timeIdx) => {
             if (timeIdx === data.lunch_index) {
-                rowHtml += `<td class="py-2 px-1 bg-slate-900/50 border-r border-slate-800 text-slate-600 font-medium text-[11px]">Lunch</td>`;
+                rowHtml += `<td class="py-2.5 px-1 bg-slate-900/50 border-r border-slate-800 text-slate-600 font-medium text-[11px]">Lunch</td>`;
             } else {
                 const isBusy = slot.is_busy === 1;
                 const slotClass = isBusy ? "is-busy" : "is-free";
@@ -774,9 +784,9 @@ function renderTimetableEditor(data) {
                 const codeBadge = slot.slot_code ? `<div class="text-[9px] font-mono text-slate-400 mt-0.5 truncate">${slot.slot_code}</div>` : "";
 
                 rowHtml += `<td id="slot-cell-${dayIdx}-${timeIdx}" 
-                    class="py-2 px-1 slot-editable ${slotClass} border-r border-slate-800/70 cursor-pointer"
-                    onmousedown="startSlotPaint(${dayIdx}, ${timeIdx})"
-                    onmouseenter="continueSlotPaint(${dayIdx}, ${timeIdx})">
+                    class="py-2.5 px-1 slot-editable ${slotClass} border-r border-slate-800/70 cursor-pointer"
+                    onpointerdown="startSlotPaint(${dayIdx}, ${timeIdx})"
+                    onpointerenter="continueSlotPaint(${dayIdx}, ${timeIdx})">
                     <div class="font-bold text-[11px]">${slotText}</div>
                     ${codeBadge}
                 </td>`;
@@ -800,10 +810,10 @@ function applySlotVisual(dayIdx, timeIdx, isBusyVal) {
     const cellEl = document.getElementById(`slot-cell-${dayIdx}-${timeIdx}`);
     if (cellEl) {
         if (isBusyVal === 1) {
-            cellEl.className = "py-2 px-1 slot-editable is-busy border-r border-slate-800/70 cursor-pointer";
+            cellEl.className = "py-2.5 px-1 slot-editable is-busy border-r border-slate-800/70 cursor-pointer";
             cellEl.querySelector("div").textContent = "BUSY";
         } else {
-            cellEl.className = "py-2 px-1 slot-editable is-free border-r border-slate-800/70 cursor-pointer";
+            cellEl.className = "py-2.5 px-1 slot-editable is-free border-r border-slate-800/70 cursor-pointer";
             cellEl.querySelector("div").textContent = "FREE";
         }
     }
