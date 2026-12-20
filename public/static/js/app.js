@@ -571,7 +571,7 @@ function renderHeatmap(data) {
     // Header Row (Times across top)
     const thead = document.createElement("thead");
     let headerHtml = `<tr class="bg-slate-900 text-slate-300 font-bold border-b border-slate-800">
-        <th class="py-3 px-2.5 w-16 text-left uppercase tracking-wider text-[11px] font-extrabold text-slate-400 sticky-day-col">Day</th>`;
+        <th class="py-3 px-2.5 w-16 text-left uppercase tracking-wider text-[11px] font-extrabold text-slate-400">Day</th>`;
     data.time_slots.forEach((tLabel, tIdx) => {
         headerHtml += `<th class="py-2.5 px-1 font-bold text-slate-300 border-l border-slate-800">
             <div>${tLabel}</div>
@@ -588,7 +588,7 @@ function renderHeatmap(data) {
         const tr = document.createElement("tr");
         tr.className = "border-b border-slate-800/80";
         
-        let rowHtml = `<td class="py-3 px-2.5 font-bold text-slate-200 text-left border-r border-slate-800 text-xs sticky-day-col">
+        let rowHtml = `<td class="py-3 px-2.5 font-bold text-slate-200 bg-slate-900/90 text-left border-r border-slate-800 text-xs">
             ${data.days[dayIdx]}
         </td>`;
 
@@ -753,7 +753,7 @@ function renderTimetableEditor(data) {
 
     const thead = document.createElement("thead");
     let headerHtml = `<tr class="bg-slate-900 text-slate-300 font-bold border-b border-slate-800">
-        <th class="py-3 px-2.5 w-16 text-left uppercase text-slate-400 sticky-day-col">Day</th>`;
+        <th class="py-3 px-2.5 w-16 text-left uppercase text-slate-400">Day</th>`;
     data.time_slots.forEach((tLabel, tIdx) => {
         const endTime = data.time_ranges[tIdx] ? data.time_ranges[tIdx].split(' - ')[1] : '';
         headerHtml += `<th class="py-2.5 px-1 font-semibold text-slate-300 border-l border-slate-800/70">
@@ -770,7 +770,7 @@ function renderTimetableEditor(data) {
         const tr = document.createElement("tr");
         tr.className = "border-b border-slate-800/70";
 
-        let rowHtml = `<td class="py-3 px-2.5 font-bold text-slate-200 text-left border-r border-slate-800 uppercase sticky-day-col">
+        let rowHtml = `<td class="py-3 px-2.5 font-bold text-slate-200 bg-slate-900/90 text-left border-r border-slate-800 uppercase">
             ${data.days[dayIdx]}
         </td>`;
 

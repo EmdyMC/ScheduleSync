@@ -93,15 +93,6 @@ code, pre, .font-mono {
     animation: modalSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Sticky Day Column for Responsive Mobile Horizontal Scroll */
-.sticky-day-col {
-    position: sticky;
-    left: 0;
-    z-index: 15;
-    background-color: #0f1623;
-    box-shadow: 2px 0 6px rgba(0, 0, 0, 0.35);
-}
-
 /* Heatmap Cells (5-stop availability gradient) */
 .heatmap-cell {
     transition: transform 0.12s ease, box-shadow 0.12s ease, outline 0.12s ease;

@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 
 from app.config import (
     BASE_DIR,
@@ -111,6 +111,12 @@ def health_check():
                 "detail": f"{type(e).__name__}: {str(e)}",
             },
         )
+
+
+@app.get("/favicon.svg")
+def favicon():
+    """Serve the site SVG favicon."""
+    return FileResponse(str(static_dir / "favicon.svg"), media_type="image/svg+xml")
 
 
 @app.get("/", response_class=HTMLResponse)
